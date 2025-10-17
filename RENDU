@@ -17,8 +17,8 @@ Nom, prénom 2: **à remplir**
 
 Questions sur votre code
 ------------------------
-0. Avez-vous testé que `make dpll` s'exécute sans erreurs ou warnings,
-   et que ensuite `./dpll sudoku-4x4.cnf` donne la réponse attendue (voir
+0. Avez-vous testé que `dune build` s'exécute sans erreurs ou warnings,
+   et que ensuite `dpll sudoku-4x4.cnf` donne la réponse attendue (voir
    fichier README) ?
 
 **à remplir**
