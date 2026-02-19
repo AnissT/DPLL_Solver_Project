@@ -54,12 +54,50 @@ let print_modele: resultat -> unit = function
      List.iter (fun i -> print_int i; print_string " ") modele_trie;
      print_string "0\n"
 
+
 (** simplifie : literal -> cnf -> cnf 
    applique la simplification de l'ensemble des clauses en mettant
-   le littéral l à vrai *)
+   le littéral l à vrai 
+    Simplifie une formule CNF en assignant le littéral [l] à vrai.
+
+    Pour chaque clause de la CNF :
+    - Si la clause contient [l], elle est déjà satisfaite -> on la supprime.
+    - Sinon, on retire le littéral négatif [-l] de la clause, 
+      car il ne peut plus être vrai.
+    
+    Renvoie la nouvelle CNF simplifiée.*)
 let simplifie l clauses =
   (* à compléter *)
-  []
+  let neg = -l in
+  (*** renvoie None si la clause est satisfaite par [l], sinon Some c' sans [-l] **)
+  let simplifie_clause (clause : clause) = if (List.mem l clause) then None else Some(List.filter (fun x -> not(x = neg)) clause) in
+  List.rev(filter_map simplifie_clause clauses)
+
+(* Test 1 : clause satisfaite *)
+(* La première clause [1;2] contient le littéral 1 -> elle est satisfaite et on la supprime .
+   Les autres clauses sont simplifiées en enlevant -1 s'il est présent. *)
+let %test "simplifie_clause_satisfaite" =
+  simplifie 1 [[1;2]; [3;-1]; [2;3]] = [[3]; [2;3]]
+
+(* Test 2 : suppression du littéral négatif *)
+(* Les clauses contenant -1 doivent être simplifiées en enlevant -1.
+   Les clauses ne contenant pas 1 ou -1 restent les mêmes. *)
+let %test "simplifie_enleve_negatif" =
+  simplifie 1 [[-1;2]; [3;-1]; [2;3]] = [[2]; [3]; [2;3]]
+
+(* Test 3 : pas de modification *)
+(* Aucune clause ne contient 1 ou -1 -> la CNF reste inchangée. *)
+let %test "simplifie_sans_rien_faire" =
+  simplifie 1 [[2;3]; [3;4]] = [[2;3]; [3;4]]
+
+(* Test 4 : mélange de suppression et de simplification *)
+(* La clause [1;-2] est satisfaite -> disparaît.
+   La clause [2;-1] contient -1 -> le littéral -1 est retiré.
+   La clause [3] reste inchangée. *)
+let %test "simplifie_mixte" =
+  simplifie 1 [[1;-2]; [2;-1]; [3]] = [[2]; [3]]
+
+
 
 (** solveur_split_rec : cnf -> interpretation -> resultat
    exemple d'utilisation de `simplifie' cette fonction ne doit pas être modifiée, sauf si vous changez 
@@ -84,21 +122,120 @@ let solveur_split clauses = solveur_split_rec clauses []
     - si `clauses' contient au moins un littéral pur, retourne
       ce littéral ;
     - sinon renvoie None *)
+(**
+  [pur clauses] cherche un littéral pur dans la CNF :
+  - on aplatit toutes les clauses en une seule liste de littéraux ;
+  - on parcourt cette liste pour trouver un littéral l tel que
+    son opposé (-l) n'apparaisse pas ;
+  - si un tel littéral est trouvé, on retourne Some l ;
+  - sinon, on retourne None.
+**)
 let pur clauses =
-  (* à compléter *)
-  0
+  let clauses_flatten = List.flatten clauses in
+  try
+    Some (List.find (fun l -> not (List.mem (-l) clauses_flatten)) clauses_flatten)
+  with Not_found ->
+    None
+
+(* Test 1 : CNF vide => pas de littéral pur *)
+let %test "pur_1_vide" =
+  pur [] = None
+
+(* Test 2 : CNF sans littéral pur *)
+let %test "pur_2_aucun" =
+  pur [[1; -1]; [2; -2]] = None
+
+(* Test 3 : CNF avec un littéral pur positif *)
+let %test "pur_3_simple_pos" =
+  pur [[1; 2]; [2; 3]] = Some 1
+
+(* Test 4 : CNF avec un littéral pur négatif *)
+let %test "pur_4_simple_neg" =
+  pur [[-1; 2]; [2; 3]] = Some (-1)
+
+(* Test 5 : CNF avec plusieurs littéraux purs => renvoie le premier rencontré *)
+let %test "pur_5_multiple" =
+  pur [[1; 2]; [3]; [4]] = Some 1
+
+
 
 (** unitaire : cnf -> literal option
     - si `clauses' contient au moins une clause unitaire, retourne
       le littéral de cette clause unitaire ;
     - sinon renvoie None *)
+    (**Parcourt une formule en CNF (liste de clauses) et retourne 
+    le littéral de la première clause unitaire rencontrée, 
+    c’est-à-dire une clause contenant exactement un seul littéral.
+    Si aucune clause unitaire n’est trouvée, retourne None.*)
 let unitaire clauses =
-  (* à compléter *)
-  0
+  let rec aux l = 
+    match l with
+    | [] -> None
+    | x :: xs ->
+        match x with
+        | [j] -> Some j  (* clause unitaire trouvée *)
+        | _ -> aux xs        (* sinon, on continue avec le reste *)
+  in
+  aux clauses  
+  
+(* Test 1 : CNF vide *)
+(* On teste le cas où la formule est vide. Il n'y a donc aucune clause unitaire,
+   la fonction doit renvoyer None. *)
+let %test "unitaire_vide" =
+  unitaire [] = None
+
+(* Test 2 : CNF sans clause unitaire *)
+(* Ici, toutes les clauses contiennent plusieurs littéraux. La fonction ne doit
+   trouver aucun littéral unitaire et renvoyer None. *)
+let %test "unitaire_aucune" =
+  unitaire [[1;2]; [2;3]; [-1;3]] = None
+
+(* Test 3 : CNF avec une clause unitaire *)
+(* La deuxième clause est [3], donc le littéral 3 doit être identifié comme unitaire
+   et retourné par la fonction. *)
+let %test "unitaire_simple" =
+  unitaire [[1;2]; [3]; [-1;3]] = Some 3
+
+(* Test 4 : CNF avec plusieurs clauses, la première unitaire est détectée *)
+(* La première clause unitaire rencontrée est [5]. La fonction doit donc renvoyer 5. *)
+let %test "unitaire_premiere" =
+  unitaire [[5]; [1;2]; [3;4]] = Some 5
+
+(* Test 5 : CNF avec plusieurs clauses unitaires, retourne la première rencontrée *)
+(* La fonction doit identifier la première clause unitaire ([3]) et ignorer les suivantes ([4]). *)
+let %test "unitaire_multiple" =
+  unitaire [[1;2]; [3]; [4]] = Some 3
 
 (** solveur_dpll_rec : cnf -> interpretation -> resultat *)
+(**
+    Résout une formule CNF en utilisant l'algorithme DPLL récursif.
+
+    Algorithme :
+    1. Cas de base :
+       - Si toutes les clauses ont été satisfaites (CNF vide), renvoyer Sat avec l'interprétation.
+       - Si une clause vide apparaît, la CNF est insatisfiable -> renvoyer Unsat.
+    2. Simplifications avant branchement :
+       - Chercher un littéral unitaire  et l'utiliser.
+       - Sinon, chercher un littéral pur  et l'utiliser.
+       - Si un littéral unitaire ou pur est trouvé, simplifier la CNF en supposant ce littéral vrai et poursuivre récursivement.
+    3. Branchement classique :
+       - Si aucun littéral unitaire ou pur n’est trouvé, choisir un littéral ( on prend le premier de la CNF).
+       - Tenter de résoudre en supposant le littéral vrai ; si échec, essayer son opposé.
+    4. Retourner le résultat satisfiable dès qu'une branche réussit, ou Unsat si toutes échouent.
+*)
 let rec solveur_dpll_rec clauses interpretation =
-  (* à compléter *)
-  Unsat
+  if clauses = [] then Sat interpretation
+  else if List.mem [] clauses then Unsat
+  else
+    let l_opt = match unitaire clauses with
+     Some l -> Some l |
+     None -> pur clauses
+    in
+    match l_opt with
+    | Some l -> solveur_dpll_rec (simplifie l clauses) (l::interpretation)
+    | None -> let l = List.hd (List.hd clauses) in
+                match solveur_dpll_rec (simplifie l clauses) (l::interpretation) with
+                  | Unsat -> solveur_dpll_rec (simplifie (-l) clauses) ((-l)::interpretation)
+                  | res -> res
 
 let solveur_dpll clauses = solveur_dpll_rec clauses []

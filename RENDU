@@ -10,9 +10,9 @@ Date limite: le vendredi 25 octobre 2024 à 19:00
 
 Identité
 --------
-Nombre de binôme: **à remplir**
-Nom, prénom 1: **à remplir**
-Nom, prénom 2: **à remplir**
+Nombre de binôme: 69
+Nom, prénom 1: TALBI Anis
+Nom, prénom 2: NANTHAGOPALAN Thanus
 
 
 Questions sur votre code
@@ -21,7 +21,10 @@ Questions sur votre code
    et que ensuite `dpll sudoku-4x4.cnf` donne la réponse attendue (voir
    fichier README) ?
 
-**à remplir**
+Oui, la commande dune build s’exécute sans erreur ni warning.
+L’exécutable ./dpll chemin/vers/sudoku-4x4.cnf renvoie bien SAT suivi du modèle attendu, comme indiqué dans l’énoncé.
+On a  également testé le programme sur plusieurs autres fichiers DIMACS simples pour vérifier le bon comportement du solveur, 
+parmi les fichiers dans  SAT et UNSAT .
 
 ---
 
@@ -32,7 +35,11 @@ Questions sur votre code
    - Si non, expliquez en quelques phrases en français comment
      fonctionne votre implémentation de `simplifie`.
 
-**à remplir**
+Oui, j’ai utilisé la fonction filter_map fournie dans le sujet.
+Pour chaque clause, je l’applique via une fonction locale simplifie_clause :
+si la clause contient le littéral l, elle est satisfaite => je renvoie None (je la supprime),
+sinon je renvoie Some c', où c' est la clause privée du littéral opposé -l.
+filter_map se charge ensuite de parcourir toutes les clauses et de filtrer automatiquement celles à supprimer.
 
 ---
 
@@ -45,7 +52,11 @@ Questions sur votre code
    comment ces fonctions auxiliaires sont utilisées dans votre
    implémentation de la fonction `unitaire`.
 
-**à remplir**
+On a  écrit une fonction récursive aux qui parcourt les clauses une par une.
+Si la clause courante est de la forme [j] (de taille 1), c’est une clause unitaire => on retourne Some j.
+Sinon, on continue la recherche dans les clauses suivantes.
+Cette fonction aux utilise donc le pattern matching pour distinguer les cas [j] et les autres.
+La fonction principale unitaire se contente uniquement d’appeler aux sur la CNF passée en argument.
 
 ---
 
@@ -54,7 +65,10 @@ Questions sur votre code
    quelques phrases en français comment ces fonctions auxiliaires sont
    utilisées dans votre implémentation de la fonction `pur`.
 
-**à remplir**
+J’ai utilisé les fonctions standard List.flatten, List.find et List.mem.
+List.flatten me permet d’obtenir la liste de tous les littéraux présents dans la CNF.
+Ensuite, avec List.find, je cherche le premier littéral l dont l’opposé -l n’apparaît pas (testé avec List.mem).
+Si un tel littéral existe, je renvoie Some l, sinon None.
 
 ---
 
@@ -62,12 +76,19 @@ Questions sur votre code
    `solveur_split` et `solveur_dpll_rec` ont un comportement
    différent, et expliquez les différences entre ces deux fonctions.
 
-**à remplir**
+La fonction solveur_split effectue un branchement sans aucune simplification préalable : elle choisit un littéral l, tente avec l vrai, puis avec -l vrai, sans propagation ni détection de littéraux purs.
+À l’inverse, solveur_dpll_rec applique les optimisations de l’algorithme DPLL avant de brancher : propagation unitaire (assignation des clauses unitaires) et élimination des littéraux purs.
+Par exemple : CNF = [[1]; [2; -1]].
+1) solveur_split va d’abord choisir 1 puis tester les branches sans tenir compte que la clause unitaire [1] force déjà 1 = vrai.
+2) solveur_dpll_rec détecte la clause unitaire [1], simplifie la CNF directement et trouve la solution sans explorer inutilement les deux branches.
+le solveur_dpll_rec est donc plus rapide et plus intelligent que solveur_split.
 
 ---
 5. Quelle a été votre méthodologie de test ?
 
-**à remplir**
+On a écrit plusieurs tests unitaires directement dans le fichier dpll.ml à l’aide de la syntaxe let %test.
+Chaque fonction (simplifie, unitaire, pur) a été testée sur des cas simples et sur des cas limites : CNF vide, clause vide, plusieurs clauses unitaires, littéraux purs, ...
+Ensuite, on a vérifié le comportement global du solveur sur les exemples DIMACS fournis (sudoku-4x4.cnf, exemple_3_12, exemple_7_2…) pour s’assurer que le solveur renvoie bien SAT ou UNSAT selon le cas.
 
 ---
 6. Avez-vous d'autres remarques sur votre rendu ? (question optionnelle)
